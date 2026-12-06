@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+<title>Bento Calculator</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;600;800&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap">
+<style>
+/* Layout: stacked panels — recipe cards with steppers, then a material table with have/missing columns. Single dark gold look by choice. */
+:root{
+  --bg:#0d0b07; --panel:#17130b; --line:#3a2f17; --gold:#e8b94a; --gold-hi:#ffd977;
+  --fg:#f3ead6; --muted:#a99a78; --ok:#6fcf8a; --bad:#ff7a6b;
+  --display:"Prompt","IBM Plex Sans Thai",system-ui,sans-serif;
+  --body:"IBM Plex Sans Thai","Prompt",system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:24px 48px}
+.wrap{max-width:980px;margin:0 auto;display:grid;gap:24px}
+h1{font-family:var(--display);font-weight:800;font-size:2rem;margin:0;color:var(--gold);letter-spacing:.02em;text-wrap:balance}
+h2{font-family:var(--display);font-weight:600;font-size:1.15rem;margin:0;color:var(--gold-hi)}
+.sub{color:var(--muted);margin:4px 0 0}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;display:grid;gap:12px;align-content:start}
+.card.active{border-color:var(--gold)}
+.card h3{font-family:var(--display);font-weight:800;font-size:1.3rem;margin:0;color:var(--gold)}
+.ing{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:.82rem;border:1px solid var(--line);border-radius:999px;padding:2px 10px;color:var(--fg)}
+.chip b{color:var(--gold-hi);font-variant-numeric:tabular-nums}
+.stepper{display:flex;align-items:center;gap:8px}
+.stepper label{color:var(--muted);font-size:.9rem;margin-right:auto}
+button,input{font:inherit;color:var(--fg)}
+.btn{background:transparent;border:1px solid var(--gold);color:var(--gold);border-radius:8px;width:36px;height:36px;font-size:1.1rem;cursor:pointer}
+.btn:hover{background:var(--gold);color:var(--bg)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--gold-hi);outline-offset:2px}
+input[type=number]{width:72px;height:36px;text-align:center;background:var(--bg);border:1px solid var(--line);border-radius:8px;font-variant-numeric:tabular-nums}
+.max{font-size:.85rem;color:var(--muted)}
+.max b{color:var(--ok);font-variant-numeric:tabular-nums}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;display:grid;gap:12px}
+.panel-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.link{background:none;border:1px solid var(--line);border-radius:8px;padding:6px 12px;color:var(--muted);cursor:pointer}
+.link:hover{color:var(--fg);border-color:var(--gold)}
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:500}
+td.need{color:var(--gold-hi);font-weight:600}
+td input{width:80px;height:32px}
+.pill{display:inline-block;padding:1px 10px;border-radius:999px;font-size:.82rem;font-weight:600}
+.pill.ok{color:var(--ok);border:1px solid var(--ok)}
+.pill.bad{color:var(--bad);border:1px solid var(--bad)}
+tr.zero td{color:var(--muted);opacity:.55}
+tr.zero td input{opacity:1}
+.summary{display:flex;flex-wrap:wrap;gap:16px;color:var(--muted)}
+.summary b{color:var(--gold-hi);font-family:var(--display);font-size:1.2rem}
+.best{border-color:var(--gold)}
+.best .big{font-family:var(--display);font-weight:800;font-size:2.4rem;color:var(--gold);line-height:1.1;font-variant-numeric:tabular-nums}
+.best .mix{display:flex;flex-wrap:wrap;gap:8px}
+.best .mix span{border:1px solid var(--line);border-radius:8px;padding:4px 12px}
+.best .mix b{color:var(--gold-hi);font-variant-numeric:tabular-nums}
+.apply{background:var(--gold);color:var(--bg);border:0;border-radius:8px;padding:8px 16px;font-weight:600;cursor:pointer;justify-self:start}
+.apply:hover{background:var(--gold-hi)}
+.note{color:var(--muted);font-size:.85rem;margin:0}
+.pick{display:grid;gap:8px}
+.pick-label{color:var(--muted);font-size:.9rem}
+.pick-row{display:flex;flex-wrap:wrap;gap:8px}
+.pick-item{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.pick-item.on{border-color:var(--gold)}
+.pick-item label{display:flex;align-items:center;gap:6px;cursor:pointer;font-family:var(--display);font-weight:600;color:var(--gold)}
+.pick-item input[type=number]{width:56px;height:30px}
+.pick-item .x{color:var(--muted);font-size:.85rem}
+tfoot td{font-weight:600;color:var(--gold-hi);border-bottom:0}
+#truckRows td.q{color:var(--fg)}
+#truckRows td.q.z{color:var(--muted);opacity:.5}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Bento Calculator</h1>
+    <p class="sub">ใส่จำนวนเบนโตที่จะทำ แล้วดูว่าต้องใช้วัตถุดิบเท่าไร ใส่ของที่มีอยู่เพื่อดูว่าขาดอะไรและทำได้สูงสุดกี่กล่อง</p>
+  </header>
+
+  <section class="cards" id="cards"></section>
+
+  <section class="panel best" id="best"></section>
+
+  <section class="panel" id="truck">
+    <div class="panel-head">
+      <h2>ขนของด้วยรถ ต้องใส่อย่างละเท่าไร</h2>
+      <div class="stepper" style="gap:8px">
+        <label for="cap">รถรับน้ำหนัก</label>
+        <input type="number" min="0" id="cap" style="width:96px">
+        <span>กก.</span>
+      </div>
+    </div>
+    <div class="pick">
+      <span class="pick-label">คำนวณจากเบนโต (ติ๊กได้หลายแบบ ใส่สัดส่วนได้)</span>
+      <div class="pick-row" id="truckPick"></div>
+      <p class="note" id="pickSummary"></p>
+    </div>
+    <label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="truckSauce"> ขนซอสในรถด้วย (ปกติไม่รวมซอส)</label>
+    <p class="note">ไม่รวมเงินสด น้ำหนักต่อชิ้น: ข้าว นม ฟืน หมู มะละกอ องุ่น ปู 0.2 กก. · น้ำตาล เกลือ 0.1 กก. · ซอส 0.25 กก. แก้ในช่อง "กก./ชิ้น" ได้</p>
+    <p class="note">ตัวอย่าง: ติ๊ก Bento 1 กับ Bento 3 สัดส่วน 1 : 1 จะได้สองเมนูจำนวนกล่องเท่ากัน ถ้าใส่ 2 : 1 จะได้ Bento 1 มากกว่าเป็นสองเท่า</p>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>วัตถุดิบ</th><th>กก./ชิ้น</th><th>ต้องใส่</th></tr></thead>
+        <tbody id="truckRows"></tbody>
+        <tfoot id="truckFoot"></tfoot>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>วัตถุดิบที่ต้องใช้</h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="link" id="clearOrder" type="button">ล้างจำนวนเบนโต</button>
+        <button class="link" id="clearStock" type="button">ล้างของที่มี</button>
+      </div>
+    </div>
+    <div class="summary" id="summary"></div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>วัตถุดิบ</th><th>ต้องใช้</th><th>มีอยู่</th><th>เหลือหลังทำ</th><th>สถานะ</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<script>
+const ITEMS = {
+  rice:{th:"ข้าว (Pack Rice)"}, milk:{th:"นม (Pack Milk)"}, sauce:{th:"ซอส (Sauce)"},
+  wood:{th:"ฟืน (Pack Wood)"}, pork:{th:"หมูสไลซ์ (Pack Sliced Pork)"}, sugar:{th:"น้ำตาล (Sugar)"},
+  salt:{th:"เกลือ (Salt)"}, papaya:{th:"มะละกอ (Pack Papaya)"}, grape:{th:"องุ่น (Pack Grape)"},
+  crab:{th:"ปู (Pack Crab)"}, cash:{th:"เงินสด (Cash)"}
+};
+const BENTOS = [
+  {id:"b1", name:"BENTO 1", recipe:{rice:2, milk:1, sauce:1, wood:2, pork:2, cash:50}},
+  {id:"b2", name:"BENTO 2", recipe:{sugar:3, milk:1, salt:1, wood:2, papaya:2, grape:2, cash:50}},
+  {id:"b3", name:"BENTO 3", recipe:{rice:2, milk:2, sauce:1, wood:2, sugar:1, crab:1, cash:50}}
+];
+
+let state = {order:{b1:1,b2:0,b3:0}, stock:{}};
+try{ const s = JSON.parse(localStorage.getItem("bento-calc")); if(s && s.order) state = s; }catch(e){}
+if(!state.weights) state.weights = {};
+if(state.cap == null) state.cap = 1000;
+const TRUCK_ITEMS = Object.keys(ITEMS).filter(k => k !== "cash");
+const save = () => { try{ localStorage.setItem("bento-calc", JSON.stringify(state)); }catch(e){} };
+const n = v => Math.max(0, Math.floor(Number(v) || 0));
+
+function buildCards(){
+  const el = document.getElementById("cards");
+  el.innerHTML = BENTOS.map(b => `
+    <article class="card" id="card-${b.id}">
+      <h3>${b.name}</h3>
+      <div class="ing">${Object.entries(b.recipe).map(([k,q]) =>
+        `<span class="chip">${ITEMS[k].th.split(" (")[0]} <b>×${q}</b></span>`).join("")}</div>
+      <div class="stepper">
+        <label for="q-${b.id}">จำนวนที่จะทำ</label>
+        <button class="btn" type="button" data-step="-1" data-id="${b.id}" aria-label="ลด ${b.name}">−</button>
+        <input type="number" min="0" id="q-${b.id}" data-id="${b.id}" value="${state.order[b.id]||0}">
+        <button class="btn" type="button" data-step="1" data-id="${b.id}" aria-label="เพิ่ม ${b.name}">+</button>
+      </div>
+      <div class="max" id="max-${b.id}"></div>
+    </article>`).join("");
+  el.addEventListener("click", e => {
+    const b = e.target.closest("[data-step]"); if(!b) return;
+    const id = b.dataset.id;
+    state.order[id] = n((state.order[id]||0) + Number(b.dataset.step));
+    document.getElementById("q-"+id).value = state.order[id];
+    update();
+  });
+  el.addEventListener("input", e => {
+    if(e.target.matches("input[data-id]")){ state.order[e.target.dataset.id] = n(e.target.value); update(); }
+  });
+}
+
+function buildRows(){
+  const tb = document.getElementById("rows");
+  tb.innerHTML = Object.entries(ITEMS).map(([k,it]) => `
+    <tr id="row-${k}">
+      <td>${it.th}</td>
+      <td class="need" id="need-${k}">0</td>
+      <td><input type="number" min="0" id="have-${k}" data-item="${k}" value="${state.stock[k] ?? ""}" placeholder="0" aria-label="มีอยู่ ${it.th}"></td>
+      <td id="left-${k}"></td>
+      <td id="st-${k}"></td>
+    </tr>`).join("");
+  tb.addEventListener("input", e => {
+    if(e.target.dataset.item){ state.stock[e.target.dataset.item] = e.target.value === "" ? "" : n(e.target.value); update(); }
+  });
+}
+
+function update(){
+  const need = {};
+  for(const k in ITEMS) need[k] = 0;
+  BENTOS.forEach(b => {
+    const q = n(state.order[b.id]);
+    for(const [k,v] of Object.entries(b.recipe)) need[k] += v*q;
+    document.getElementById("card-"+b.id).classList.toggle("active", q>0);
+  });
+  const anyStock = Object.values(state.stock).some(v => v !== "" && v != null);
+  let missingCount = 0;
+  leftStock = {};
+  for(const k in ITEMS){
+    const have = n(state.stock[k]);
+    leftStock[k] = Math.max(0, have - need[k]);
+    document.getElementById("left-"+k).textContent = anyStock ? leftStock[k].toLocaleString() : "";
+    document.getElementById("need-"+k).textContent = need[k].toLocaleString();
+    document.getElementById("row-"+k).classList.toggle("zero", need[k]===0);
+    const st = document.getElementById("st-"+k);
+    if(need[k]===0 || !anyStock){ st.innerHTML = ""; }
+    else if(have >= need[k]){ st.innerHTML = `<span class="pill ok">พอ</span>`; }
+    else { missingCount++; st.innerHTML = `<span class="pill bad">ขาด ${(need[k]-have).toLocaleString()}</span>`; }
+  }
+  // max extra per bento from leftover stock (each bento alone)
+  BENTOS.forEach(b => {
+    const el = document.getElementById("max-"+b.id);
+    if(!anyStock){ el.innerHTML = "ใส่ของที่มีในตารางด้านล่างเพื่อดูว่าทำเพิ่มได้กี่กล่อง"; return; }
+    const m = soloMax(b, leftStock);
+    el.innerHTML = `จากของที่เหลือ ทำเมนูนี้อย่างเดียวเพิ่มได้อีก <b>${m.toLocaleString()}</b> กล่อง`;
+  });
+  renderBest(anyStock, missingCount);
+  renderTruck();
+  const total = BENTOS.reduce((s,b)=>s+n(state.order[b.id]),0);
+  document.getElementById("summary").innerHTML =
+    `<span>รวม <b>${total.toLocaleString()}</b> กล่อง</span>` +
+    `<span>เงินสด <b>${need.cash.toLocaleString()}</b></span>` +
+    (anyStock ? `<span>${missingCount ? `ขาดวัตถุดิบ <b style="color:var(--bad)">${missingCount}</b> รายการ` : `<b style="color:var(--ok)">ของพอทั้งหมด</b>`}</span>` : "");
+  save();
+}
+
+// Best mix of all menus: maximize total boxes. Brute force over Bento 1 & 2, Bento 3 takes what's left.
+// Ties: fewer leftover items (uses stock most fully).
+function soloMax(b, stock){
+  return Math.min(...Object.entries(b.recipe).map(([k,v]) => Math.floor((stock[k]||0)/v)));
+}
+let leftStock = {};
+function bestMix(){
+  const stock = {}; for(const k in ITEMS) stock[k] = n(leftStock[k]);
+  const [B1,B2,B3] = BENTOS;
+  const m1 = soloMax(B1, stock), m2 = soloMax(B2, stock);
+  const step1 = Math.max(1, Math.ceil((m1+1)*(m2+1)/3e6)); // keep it fast for huge stocks
+  let best = null;
+  for(let a=0; a<=m1; a+= (a+step1>m1 && a!==m1) ? (m1-a) : step1){
+    const s1 = {}; for(const k in stock) s1[k] = stock[k] - (B1.recipe[k]||0)*a;
+    const m2a = soloMax(B2, s1);
+    for(let b=0; b<=m2a; b++){
+      const s2 = {}; for(const k in s1) s2[k] = s1[k] - (B2.recipe[k]||0)*b;
+      const c = soloMax(B3, s2);
+      const total = a+b+c;
+      let left = 0; for(const k in s2) if(k!=="cash") left += s2[k] - (B3.recipe[k]||0)*c;
+      if(!best || total>best.total || (total===best.total && left<best.left)) best = {total, mix:[a,b,c], left};
+    }
+    if(a===m1) break;
+  }
+  return {best, approx: step1>1};
+}
+function renderBest(anyStock, missingCount){
+  const el = document.getElementById("best");
+  if(!anyStock){
+    el.innerHTML = `<h2>ของที่เหลือทำเพิ่มได้อีกกี่กล่อง</h2><p class="note">กรอกช่อง "มีอยู่" ในตารางด้านล่าง ระบบจะหักของที่ใช้ตามจำนวนที่ใส่ แล้วหาว่าของที่เหลือทำ Bento 1/2/3 เพิ่มได้มากที่สุดกี่กล่อง</p>`;
+    return;
+  }
+  const {best, approx} = bestMix();
+  el.innerHTML = `
+    <h2>ของที่เหลือหลังทำตามจำนวนที่ใส่ ทำเพิ่มได้อีก</h2>
+    <div class="big">${best.total.toLocaleString()} กล่อง</div>
+    <div class="mix">${BENTOS.map((b,i)=>`<span>${b.name} <b>+${best.mix[i].toLocaleString()}</b></span>`).join("")}</div>
+    ${best.total ? `<button class="apply" id="applyBest" type="button">เพิ่มชุดนี้เข้าจำนวนที่จะทำ</button>` : `<p class="note">ของที่เหลือไม่พอทำเพิ่มอีกสักกล่อง</p>`}
+    ${missingCount ? `<p class="note" style="color:var(--bad)">จำนวนที่ใส่ใช้ของเกินที่มี ${missingCount} รายการ ของที่ขาดนับเป็นเหลือ 0</p>` : ""}
+    ${approx ? `<p class="note">ของมีจำนวนมาก ผลนี้เป็นค่าประมาณที่ใกล้เคียงที่สุด</p>` : ""}`;
+  const btn = document.getElementById("applyBest");
+  if(btn) btn.onclick = () => {
+    BENTOS.forEach((b,i) => { state.order[b.id] = n(state.order[b.id]) + best.mix[i]; document.getElementById("q-"+b.id).value = state.order[b.id]; });
+    update();
+  };
+}
+
+// Truck: fill capacity with whole "sets" of a bento mix (sauce and cash not loaded).
+const DEFAULT_W = {rice:0.2, milk:0.2, wood:0.2, pork:0.2, papaya:0.2, grape:0.2, crab:0.2, sugar:0.1, salt:0.1, sauce:0.25};
+const loadsItem = k => k !== "sauce" || !!state.truckSauce;
+const wOf = k => { const v = state.weights[k]; return (v === "" || v == null || isNaN(Number(v))) ? DEFAULT_W[k] : Math.max(0, Number(v)); };
+const gcd = (a,b) => b ? gcd(b, a%b) : a;
+function truckPlan(mix){ // mix = [q1,q2,q3]
+  const g = mix.reduce((a,b)=>gcd(a,b), 0);
+  if(!g) return null;
+  const unit = mix.map(x => x/g);
+  const per = {}; TRUCK_ITEMS.forEach(k => per[k] = 0);
+  BENTOS.forEach((b,i) => { for(const [k,v] of Object.entries(b.recipe)) if(k in per) per[k] += v*unit[i]; });
+  const setW = TRUCK_ITEMS.reduce((s,k) => s + (loadsItem(k) ? per[k]*wOf(k) : 0), 0);
+  const cap = Math.max(0, Number(state.cap) || 0);
+  const sets = setW > 0 ? Math.floor(cap / setW + 1e-9) : 0;
+  const qty = {}; TRUCK_ITEMS.forEach(k => qty[k] = per[k]*sets);
+  return {qty, sets, g, boxes: sets*unit.reduce((a,b)=>a+b,0), weight: sets*setW, sauceW: qty.sauce*wOf("sauce")};
+}
+function buildTruck(){
+  document.getElementById("cap").value = state.cap;
+  document.getElementById("cap").addEventListener("input", e => { state.cap = e.target.value; update(); });
+  if(!state.truckMix) state.truckMix = {b1:{on:true,r:1}, b2:{on:false,r:1}, b3:{on:false,r:1}};
+  const pick = document.getElementById("truckPick");
+  pick.innerHTML = BENTOS.map(b => `
+    <div class="pick-item" id="pi-${b.id}">
+      <label><input type="checkbox" id="pon-${b.id}" data-pon="${b.id}" ${state.truckMix[b.id].on ? "checked" : ""}> ${b.name}</label>
+      <span class="x">สัดส่วน</span>
+      <input type="number" min="1" id="pr-${b.id}" data-pr="${b.id}" value="${state.truckMix[b.id].r}" aria-label="สัดส่วน ${b.name}">
+    </div>`).join("");
+  pick.addEventListener("input", e => {
+    const t = e.target;
+    if(t.dataset.pon) state.truckMix[t.dataset.pon].on = t.checked;
+    if(t.dataset.pr) state.truckMix[t.dataset.pr].r = t.value;
+    update();
+  });
+  const sc = document.getElementById("truckSauce");
+  sc.checked = !!state.truckSauce;
+  sc.addEventListener("change", () => { state.truckSauce = sc.checked; update(); });
+  const tb = document.getElementById("truckRows");
+  tb.innerHTML = TRUCK_ITEMS.map(k => `
+    <tr><td>${ITEMS[k].th}${k==="sauce" ? ` <span class="note" id="sauceTag"></span>` : ""}</td>
+      <td><input type="number" min="0" step="0.01" id="w-${k}" data-w="${k}" value="${state.weights[k] ?? DEFAULT_W[k]}" aria-label="น้ำหนักต่อชิ้น ${ITEMS[k].th}"></td>
+      <td class="q" id="t0-${k}"></td>
+    </tr>`).join("");
+  tb.addEventListener("input", e => { if(e.target.dataset.w){ state.weights[e.target.dataset.w] = e.target.value; update(); } });
+}
+function renderTruck(){
+  const mix = BENTOS.map(b => { const m = state.truckMix[b.id]; return m.on ? Math.max(1, n(m.r)) : 0; });
+  BENTOS.forEach(b => document.getElementById("pi-"+b.id).classList.toggle("on", !!state.truckMix[b.id].on));
+  const plans = [truckPlan(mix)];
+  const p0 = plans[0];
+  document.getElementById("pickSummary").innerHTML = !p0 ? `<span style="color:var(--bad)">ติ๊กเลือกเบนโตอย่างน้อย 1 แบบ</span>` :
+    "ทำได้ " + BENTOS.map((b,i) => mix[i] ? `${b.name} <b style="color:var(--gold-hi)">${(p0.sets*mix[i]/p0.g).toLocaleString()}</b> กล่อง` : "").filter(Boolean).join(" · ");
+  TRUCK_ITEMS.forEach(k => plans.forEach((p,c) => {
+    const td = document.getElementById(`t${c}-${k}`);
+    const v = p ? p.qty[k] : null;
+    td.textContent = v == null ? "–" : v.toLocaleString();
+    td.classList.toggle("z", !v);
+  }));
+  const cell = (p,f) => p ? f(p) : "–";
+  const kg = x => (+x.toFixed(2)).toLocaleString()+" กก.";
+  document.getElementById("sauceTag").textContent = state.truckSauce ? "(ขนในรถ)" : "(ขนแยก ไม่นับในรถ)";
+  document.getElementById("truckFoot").innerHTML = `
+    <tr><td>ทำได้</td><td></td>${plans.map(p=>`<td>${cell(p,p=>p.boxes.toLocaleString()+" กล่อง")}</td>`).join("")}</tr>
+    <tr><td>น้ำหนักในรถ</td><td></td>${plans.map(p=>`<td>${cell(p,p=>kg(p.weight))}</td>`).join("")}</tr>
+    ${state.truckSauce ? "" : `<tr><td>น้ำหนักซอสที่ขนแยก</td><td></td>${plans.map(p=>`<td>${cell(p,p=>kg(p.sauceW))}</td>`).join("")}</tr>`}`;
+}
+
+document.getElementById("clearOrder").onclick = () => {
+  BENTOS.forEach(b => { state.order[b.id]=0; document.getElementById("q-"+b.id).value=0; }); update();
+};
+document.getElementById("clearStock").onclick = () => {
+  state.stock = {}; document.querySelectorAll("[data-item]").forEach(i=>i.value=""); update();
+};
+
+buildCards(); buildRows(); buildTruck(); update();
+</script>
+
+</html>
