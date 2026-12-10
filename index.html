@@ -50,6 +50,9 @@ th:first-child,td:first-child{text-align:left}
 th{font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:500}
 td.need{color:var(--gold-hi);font-weight:600}
 td.raw{color:var(--fg);font-weight:600}
+.timeset{display:flex;flex-wrap:wrap;align-items:center;gap:6px;color:var(--muted);font-size:.9rem}
+.timeset input{width:64px;height:30px}
+#timeFoot td{white-space:normal}
 td input{width:80px;height:32px}
 .pill{display:inline-block;padding:1px 10px;border-radius:999px;font-size:.82rem;font-weight:600}
 .pill.ok{color:var(--ok);border:1px solid var(--ok)}
@@ -125,9 +128,16 @@ tfoot td{font-weight:600;color:var(--gold-hi);border-bottom:0}
     </div>
     <div class="summary" id="summary"></div>
     <p class="note" id="rawHint"></p>
+    <div class="timeset">
+      <label for="ts-gs">กดเก็บครั้งละ</label><input type="number" min="0" step="0.1" id="ts-gs" data-ts="gs"><span>วิ ได้</span>
+      <input type="number" min="1" id="ts-ymin" data-ts="ymin" aria-label="ได้ต่ำสุดต่อครั้ง"><span>ถึง</span>
+      <input type="number" min="1" id="ts-ymax" data-ts="ymax" aria-label="ได้สูงสุดต่อครั้ง"><span>ชิ้น · แพ็คครั้งละ</span>
+      <input type="number" min="0" step="0.1" id="ts-ps" data-ts="ps" aria-label="วินาทีต่อการแพ็ค"><span>วิ (ของดิบ 4 ได้ 2 แพ็ค)</span>
+    </div>
     <div class="tbl-wrap">
       <table>
-        <thead><tr><th>วัตถุดิบ</th><th>ต้องใช้</th><th>มีอยู่</th><th>เหลือหลังทำ</th><th>สถานะ</th><th>ของดิบก่อนแพ็ค</th></tr></thead>
+        <thead><tr><th>วัตถุดิบ</th><th>ต้องใช้</th><th>มีอยู่</th><th>เหลือหลังทำ</th><th>สถานะ</th><th>ของดิบก่อนแพ็ค</th><th>เวลาเก็บ</th><th>เวลาแพ็ค</th></tr></thead>
+        <tfoot id="timeFoot"></tfoot>
         <tbody id="rows"></tbody>
       </table>
     </div>
@@ -154,6 +164,21 @@ if(state.cap == null) state.cap = 1000;
 const TRUCK_ITEMS = Object.keys(ITEMS).filter(k => k !== "cash");
 const PACKED = new Set(["rice","milk","wood","pork","papaya","grape","crab"]);
 const RAW_PER_PACK = 2;
+if(!state.time) state.time = {gs:2, ymin:6, ymax:8, ps:2};
+const fmtT = sec => {
+  const m = Math.round(sec/60);
+  if(sec > 0 && m === 0) return Math.ceil(sec) + " วิ";
+  const h = Math.floor(m/60), mm = m%60;
+  return h ? `${h.toLocaleString()} ชม. ${mm} นาที` : `${mm} นาที`;
+};
+// returns {gather:{avg,fast,slow}, pack} seconds for `base` units of item k
+function itemTime(k, base){
+  const t = state.time, gs = Math.max(0, Number(t.gs)||0), ps = Math.max(0, Number(t.ps)||0);
+  const ymin = Math.max(1, Number(t.ymin)||1), ymax = Math.max(ymin, Number(t.ymax)||ymin);
+  const raw = PACKED.has(k) ? base*RAW_PER_PACK : base;
+  const g = y => Math.ceil(raw / y) * gs;
+  return {gather:{avg:g((ymin+ymax)/2), fast:g(ymax), slow:g(ymin)}, pack: PACKED.has(k) ? Math.ceil(base/2)*ps : 0};
+}
 const save = () => { try{ localStorage.setItem("bento-calc", JSON.stringify(state)); }catch(e){} };
 const n = v => Math.max(0, Math.floor(Number(v) || 0));
 
@@ -194,6 +219,8 @@ function buildRows(){
       <td id="left-${k}"></td>
       <td id="st-${k}"></td>
       <td class="raw" id="raw-${k}"></td>
+      <td id="tg-${k}"></td>
+      <td id="tp-${k}"></td>
     </tr>`).join("");
   tb.addEventListener("input", e => {
     if(e.target.dataset.item){ state.stock[e.target.dataset.item] = e.target.value === "" ? "" : n(e.target.value); update(); }
@@ -210,6 +237,8 @@ function update(){
   });
   const anyStock = Object.values(state.stock).some(v => v !== "" && v != null);
   let missingCount = 0;
+  const tot = {avg:0,fast:0,slow:0}, totNoSauce = {avg:0,fast:0,slow:0};
+  let totGather = 0, totPack = 0;
   leftStock = {};
   for(const k in ITEMS){
     const have = n(state.stock[k]);
@@ -223,12 +252,24 @@ function update(){
     else { missingCount++; st.innerHTML = `<span class="pill bad">ขาด ${(need[k]-have).toLocaleString()}</span>`; }
     // raw before packing: 4 raw -> 2 packs, so 2 raw per pack; based on shortage when stock is entered
     const rawEl = document.getElementById("raw-"+k);
+    const base = anyStock ? Math.max(0, need[k]-have) : need[k];
     if(!PACKED.has(k)){ rawEl.textContent = "–"; }
+    else { rawEl.textContent = base ? (base*RAW_PER_PACK).toLocaleString() : "0"; }
+    const tg = document.getElementById("tg-"+k), tp = document.getElementById("tp-"+k);
+    if(k === "cash" || !base){ tg.textContent = k==="cash" && base ? "–" : ""; tp.textContent = ""; }
     else {
-      const base = anyStock ? Math.max(0, need[k]-have) : need[k];
-      rawEl.textContent = base ? (base*RAW_PER_PACK).toLocaleString() : "0";
+      const t = itemTime(k, base);
+      tg.textContent = fmtT(t.gather.avg);
+      tp.textContent = PACKED.has(k) ? fmtT(t.pack) : "–";
+      for(const v of ["avg","fast","slow"]){ tot[v] += t.gather[v] + t.pack; if(k!=="sauce") totNoSauce[v] += t.gather[v] + t.pack; }
+      totGather += t.gather.avg; totPack += t.pack;
     }
   }
+  const anyTime = tot.avg > 0;
+  document.getElementById("timeFoot").innerHTML = !anyTime ? "" : `
+    <tr><td colspan="6">รวมเวลาเก็บ / เวลาแพ็ค (เฉลี่ย)</td><td>${fmtT(totGather)}</td><td>${fmtT(totPack)}</td></tr>
+    <tr><td colspan="6">รวมทั้งหมด <span class="note">(เร็วสุด ${fmtT(tot.fast)} · ช้าสุด ${fmtT(tot.slow)})</span></td><td colspan="2" style="font-size:1.15rem">${fmtT(tot.avg)}</td></tr>
+    ${totNoSauce.avg !== tot.avg ? `<tr><td colspan="6">ไม่รวมซอส</td><td colspan="2">${fmtT(totNoSauce.avg)}</td></tr>` : ""}`;
   document.getElementById("rawHint").textContent = anyStock
     ? "ของดิบก่อนแพ็ค คิดจากจำนวนที่ยังขาด (ของดิบ 4 ชิ้น แพ็คได้ 2 แพ็ค)"
     : "ของดิบก่อนแพ็ค คิดจากจำนวนที่ต้องใช้ทั้งหมด (ของดิบ 4 ชิ้น แพ็คได้ 2 แพ็ค)";
@@ -370,6 +411,10 @@ document.getElementById("clearStock").onclick = () => {
   state.stock = {}; document.querySelectorAll("[data-item]").forEach(i=>i.value=""); update();
 };
 
+document.querySelectorAll("[data-ts]").forEach(i => {
+  i.value = state.time[i.dataset.ts];
+  i.addEventListener("input", () => { state.time[i.dataset.ts] = i.value; update(); });
+});
 buildCards(); buildRows(); buildTruck(); update();
 </script>
 
