@@ -49,6 +49,7 @@ th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;whit
 th:first-child,td:first-child{text-align:left}
 th{font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:500}
 td.need{color:var(--gold-hi);font-weight:600}
+td.raw{color:var(--fg);font-weight:600}
 td input{width:80px;height:32px}
 .pill{display:inline-block;padding:1px 10px;border-radius:999px;font-size:.82rem;font-weight:600}
 .pill.ok{color:var(--ok);border:1px solid var(--ok)}
@@ -123,9 +124,10 @@ tfoot td{font-weight:600;color:var(--gold-hi);border-bottom:0}
       </div>
     </div>
     <div class="summary" id="summary"></div>
+    <p class="note" id="rawHint"></p>
     <div class="tbl-wrap">
       <table>
-        <thead><tr><th>วัตถุดิบ</th><th>ต้องใช้</th><th>มีอยู่</th><th>เหลือหลังทำ</th><th>สถานะ</th></tr></thead>
+        <thead><tr><th>วัตถุดิบ</th><th>ต้องใช้</th><th>มีอยู่</th><th>เหลือหลังทำ</th><th>สถานะ</th><th>ของดิบก่อนแพ็ค</th></tr></thead>
         <tbody id="rows"></tbody>
       </table>
     </div>
@@ -150,6 +152,8 @@ try{ const s = JSON.parse(localStorage.getItem("bento-calc")); if(s && s.order) 
 if(!state.weights) state.weights = {};
 if(state.cap == null) state.cap = 1000;
 const TRUCK_ITEMS = Object.keys(ITEMS).filter(k => k !== "cash");
+const PACKED = new Set(["rice","milk","wood","pork","papaya","grape","crab"]);
+const RAW_PER_PACK = 2;
 const save = () => { try{ localStorage.setItem("bento-calc", JSON.stringify(state)); }catch(e){} };
 const n = v => Math.max(0, Math.floor(Number(v) || 0));
 
@@ -189,6 +193,7 @@ function buildRows(){
       <td><input type="number" min="0" id="have-${k}" data-item="${k}" value="${state.stock[k] ?? ""}" placeholder="0" aria-label="มีอยู่ ${it.th}"></td>
       <td id="left-${k}"></td>
       <td id="st-${k}"></td>
+      <td class="raw" id="raw-${k}"></td>
     </tr>`).join("");
   tb.addEventListener("input", e => {
     if(e.target.dataset.item){ state.stock[e.target.dataset.item] = e.target.value === "" ? "" : n(e.target.value); update(); }
@@ -216,7 +221,17 @@ function update(){
     if(need[k]===0 || !anyStock){ st.innerHTML = ""; }
     else if(have >= need[k]){ st.innerHTML = `<span class="pill ok">พอ</span>`; }
     else { missingCount++; st.innerHTML = `<span class="pill bad">ขาด ${(need[k]-have).toLocaleString()}</span>`; }
+    // raw before packing: 4 raw -> 2 packs, so 2 raw per pack; based on shortage when stock is entered
+    const rawEl = document.getElementById("raw-"+k);
+    if(!PACKED.has(k)){ rawEl.textContent = "–"; }
+    else {
+      const base = anyStock ? Math.max(0, need[k]-have) : need[k];
+      rawEl.textContent = base ? (base*RAW_PER_PACK).toLocaleString() : "0";
+    }
   }
+  document.getElementById("rawHint").textContent = anyStock
+    ? "ของดิบก่อนแพ็ค คิดจากจำนวนที่ยังขาด (ของดิบ 4 ชิ้น แพ็คได้ 2 แพ็ค)"
+    : "ของดิบก่อนแพ็ค คิดจากจำนวนที่ต้องใช้ทั้งหมด (ของดิบ 4 ชิ้น แพ็คได้ 2 แพ็ค)";
   // max extra per bento from leftover stock (each bento alone)
   BENTOS.forEach(b => {
     const el = document.getElementById("max-"+b.id);
